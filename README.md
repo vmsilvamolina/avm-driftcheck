@@ -4,15 +4,50 @@ Detects when Bicep/Terraform code overrides an [Azure Verified Module (AVM)](htt
 
 AVM modules ship with reasonable security defaults (e.g. `minimumTlsVersion = 'TLS1_2'`, `allowBlobPublicAccess = false` on the storage-account module). Nothing today flags it when a caller silently overrides one of those defaults with something less secure. Existing scanners (Checkov, tfsec, PSRule.Rules.Azure) don't do this specific diff — they check the deployed/compiled template against fixed rules, not against the *module's own declared defaults* at the pinned version.
 
-## Status
+## Install
 
-Early development. Currently: a parser that extracts top-level parameter declarations (name, type, default) from an AVM module's `main.bicep` source. See `internal/avmparser`.
+Requires the [Bicep CLI](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/install) (`bicep`) or the Azure CLI with the Bicep extension (`az bicep`) on your `PATH`.
+
+```sh
+go install github.com/vmsilvamolina/avm-driftcheck/cmd/avm-driftcheck@latest
+```
+
+## Usage
+
+```sh
+avm-driftcheck path/to/main.bicep
+```
+
+Given a file that overrides `avm/res/storage/storage-account`'s `allowBlobPublicAccess` default:
+
+```bicep
+module sa 'br/public:avm/res/storage/storage-account:0.14.3' = {
+  name: 'saDeployment'
+  params: {
+    name: 'mystorageacct01'
+    allowBlobPublicAccess: true
+  }
+}
+```
+
+```
+$ avm-driftcheck main.bicep
+[DRIFT] saDeployment (avm/res/storage/storage-account): allowBlobPublicAccess = true, module default is false - allows anonymous public read access to blobs
+error: 1 drift finding(s)
+```
+
+Exit code is non-zero when drift is found, so it can gate CI.
 
 ## Scope (v1)
 
 - Bicep only (Terraform support is a later milestone).
-- Curated list of security-relevant parameters per module type, starting with `avm/res/storage/storage-account`, `avm/res/key-vault/vault`, `avm/res/sql/server`.
+- Curated list of security-relevant parameters per module type, starting with `avm/res/storage/storage-account`, `avm/res/key-vault/vault`, `avm/res/sql/server`. See `internal/rules`.
 - Does not judge whether an AVM module's own default is secure enough — only flags when a caller's value is less secure than the module's declared default.
+- Only modules referenced via the public Bicep registry alias (`br/public:avm/...`), declared with a literal `name:` (no loops/dynamic refs yet).
+
+## How it works
+
+`avm-driftcheck` compiles your Bicep file with the official Bicep CLI, which inlines each referenced AVM module's full template — including its declared parameter defaults — into the resulting ARM JSON. It matches that against the module declarations in your source to see which AVM module + version each compiled resource came from, then checks your explicit parameter values against a curated list of security-relevant defaults for that module. See `internal/analyze` for the pipeline.
 
 ## Development
 
