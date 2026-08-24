@@ -41,7 +41,7 @@ Exit code is non-zero when drift is found, so it can gate CI.
 ## Scope (v1)
 
 - Bicep only (Terraform support is a later milestone).
-- Curated list of security-relevant parameters per module type, starting with `avm/res/storage/storage-account`, `avm/res/key-vault/vault`, `avm/res/sql/server`. See `internal/rules`.
+- Curated list of security-relevant parameters per module type. Currently covered: `avm/res/storage/storage-account`, `avm/res/key-vault/vault`, `avm/res/sql/server`, `avm/res/container-registry/registry`, `avm/res/web/site`, `avm/res/document-db/database-account`. See `internal/rules`.
 - Does not judge whether an AVM module's own default is secure enough — only flags when a caller's value is less secure than the module's declared default.
 - Only modules referenced via the public Bicep registry alias (`br/public:avm/...`), declared with a literal `name:` (no loops/dynamic refs yet).
 

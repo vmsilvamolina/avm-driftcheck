@@ -28,6 +28,10 @@ var Curated = []Rule{
 	{ModulePath: "avm/res/key-vault/vault", Param: "enablePurgeProtection", Insecure: []string{"false"}, Why: "allows permanent deletion of vault secrets/keys during the soft-delete retention window"},
 	{ModulePath: "avm/res/key-vault/vault", Param: "publicNetworkAccess", Insecure: []string{`"Enabled"`}, Why: "opens the key vault to the public internet"},
 	{ModulePath: "avm/res/sql/server", Param: "publicNetworkAccess", Insecure: []string{`"Enabled"`}, Why: "opens the SQL logical server to the public internet"},
+	{ModulePath: "avm/res/container-registry/registry", Param: "anonymousPullEnabled", Insecure: []string{"true"}, Why: "allows anyone to pull images without authentication"},
+	{ModulePath: "avm/res/web/site", Param: "httpsOnly", Insecure: []string{"false"}, Why: "allows unencrypted HTTP traffic to the app"},
+	{ModulePath: "avm/res/document-db/database-account", Param: "disableLocalAuthentication", Insecure: []string{"false"}, Why: "re-enables key-based local authentication instead of requiring Azure AD"},
+	{ModulePath: "avm/res/document-db/database-account", Param: "disableKeyBasedMetadataWriteAccess", Insecure: []string{"false"}, Why: "allows metadata writes via account keys instead of requiring Azure AD"},
 }
 
 // Finding is a detected drift: the caller explicitly set a security-relevant
