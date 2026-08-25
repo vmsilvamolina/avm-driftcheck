@@ -43,6 +43,7 @@ type Finding struct {
 	UserValue      string
 	DefaultValue   string
 	Why            string
+	Line           int // 1-indexed source line of the module declaration; set by the caller, 0 if unknown
 }
 
 // Evaluate compares a deployment resource's user-supplied parameter values

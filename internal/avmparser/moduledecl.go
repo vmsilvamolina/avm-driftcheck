@@ -15,6 +15,7 @@ type ModuleDeclaration struct {
 	ModulePath     string // e.g. "avm/res/storage/storage-account"
 	Version        string
 	DeploymentName string // literal value of the module's own top-level `name:` property
+	Line           int    // 1-indexed line of the `module ... = {` header
 }
 
 var (
@@ -30,7 +31,7 @@ var (
 func FindModuleDeclarations(src []byte) ([]ModuleDeclaration, error) {
 	var decls []ModuleDeclaration
 
-	scanner := bufio.NewScanner(bytes.NewReader(src))
+	scanner := &lineScanner{Scanner: bufio.NewScanner(bytes.NewReader(src))}
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 
 	for scanner.Scan() {
@@ -39,6 +40,7 @@ func FindModuleDeclarations(src []byte) ([]ModuleDeclaration, error) {
 			continue
 		}
 		symbol, ref := m[1], m[2]
+		headerLine := scanner.line
 
 		refMatch := avmRefRe.FindStringSubmatch(ref)
 		if refMatch == nil {
@@ -58,6 +60,7 @@ func FindModuleDeclarations(src []byte) ([]ModuleDeclaration, error) {
 			ModulePath:     refMatch[1],
 			Version:        refMatch[2],
 			DeploymentName: deploymentName,
+			Line:           headerLine,
 		})
 	}
 	if err := scanner.Err(); err != nil {
@@ -66,12 +69,27 @@ func FindModuleDeclarations(src []byte) ([]ModuleDeclaration, error) {
 	return decls, nil
 }
 
+// lineScanner wraps bufio.Scanner to track the current 1-indexed line
+// number, so callers can attach source locations to what they find.
+type lineScanner struct {
+	*bufio.Scanner
+	line int
+}
+
+func (s *lineScanner) Scan() bool {
+	ok := s.Scanner.Scan()
+	if ok {
+		s.line++
+	}
+	return ok
+}
+
 // scanModuleBody consumes lines up to and including the closing brace of a
 // module declaration body (the opening `{` was already consumed by the
 // header line, so depth starts at 1). It returns the literal value of the
 // `name:` property found at the module's own top level (depth 1), ignoring
 // any `name:` keys nested inside `params: { ... }` or similar.
-func scanModuleBody(scanner *bufio.Scanner) (string, error) {
+func scanModuleBody(scanner *lineScanner) (string, error) {
 	depth := 1
 	name := ""
 	for depth > 0 {

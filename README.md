@@ -36,7 +36,17 @@ $ avm-driftcheck main.bicep
 error: 1 drift finding(s)
 ```
 
-Exit code is non-zero when drift is found, so it can gate CI.
+Exit code is non-zero when drift is found, so it can gate CI. Pass `--format sarif` to get a [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) report instead, for PR annotations via GitHub code scanning.
+
+## GitHub Action
+
+```yaml
+- uses: vmsilvamolina/avm-driftcheck@v0.1.0
+  with:
+    path: infra/main.bicep
+```
+
+Runs the check, uploads the SARIF output, and fails the job if drift is found — annotations show up directly on the PR diff. See `action.yml`.
 
 ## Scope (v1)
 

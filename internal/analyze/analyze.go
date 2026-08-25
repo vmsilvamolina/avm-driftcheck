@@ -46,7 +46,10 @@ func Analyze(src, armJSON []byte) ([]rules.Finding, []Warning, error) {
 			})
 			continue
 		}
-		findings = append(findings, rules.Evaluate(decl.ModulePath, res)...)
+		for _, f := range rules.Evaluate(decl.ModulePath, res) {
+			f.Line = decl.Line
+			findings = append(findings, f)
+		}
 	}
 	return findings, warnings, nil
 }

@@ -3,25 +3,39 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
 	"os/exec"
 
 	"github.com/vmsilvamolina/avm-driftcheck/internal/analyze"
+	"github.com/vmsilvamolina/avm-driftcheck/internal/sarif"
 )
 
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: avm-driftcheck <file.bicep>")
+	format := flag.String("format", "text", "output format: text or sarif")
+	flag.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: avm-driftcheck [--format text|sarif] <file.bicep>")
+		flag.PrintDefaults()
+	}
+	flag.Parse()
+
+	if flag.NArg() != 1 {
+		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(os.Args[1]); err != nil {
+	if *format != "text" && *format != "sarif" {
+		fmt.Fprintf(os.Stderr, "error: unknown --format %q, want text or sarif\n", *format)
+		os.Exit(2)
+	}
+
+	if err := run(flag.Arg(0), *format); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
 }
 
-func run(path string) error {
+func run(path, format string) error {
 	src, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("reading %s: %w", path, err)
@@ -36,20 +50,30 @@ func run(path string) error {
 	if err != nil {
 		return err
 	}
-
 	for _, w := range warnings {
 		fmt.Fprintf(os.Stderr, "warning: module %s: %s\n", w.Symbol, w.Reason)
 	}
 
-	if len(findings) == 0 {
-		fmt.Println("no drift found")
-		return nil
+	if format == "sarif" {
+		out, err := sarif.Marshal(findings, path)
+		if err != nil {
+			return fmt.Errorf("rendering SARIF: %w", err)
+		}
+		fmt.Println(string(out))
+	} else {
+		if len(findings) == 0 {
+			fmt.Println("no drift found")
+		}
+		for _, f := range findings {
+			fmt.Printf("[DRIFT] %s (%s): %s = %s, module default is %s - %s\n",
+				f.DeploymentName, f.ModulePath, f.Param, f.UserValue, f.DefaultValue, f.Why)
+		}
 	}
-	for _, f := range findings {
-		fmt.Printf("[DRIFT] %s (%s): %s = %s, module default is %s - %s\n",
-			f.DeploymentName, f.ModulePath, f.Param, f.UserValue, f.DefaultValue, f.Why)
+
+	if len(findings) > 0 {
+		return fmt.Errorf("%d drift finding(s)", len(findings))
 	}
-	return fmt.Errorf("%d drift finding(s)", len(findings))
+	return nil
 }
 
 // compileBicep shells out to the Bicep compiler to produce ARM JSON,

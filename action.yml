@@ -1,0 +1,44 @@
+name: 'avm-driftcheck'
+description: 'Detect Azure Verified Module security-default drift in a Bicep file and upload results as SARIF for PR annotations.'
+inputs:
+  path:
+    description: 'Path to the .bicep file to check'
+    required: true
+  version:
+    description: 'avm-driftcheck version to install (a git tag, or "latest")'
+    required: false
+    default: 'latest'
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: 'stable'
+
+    - name: Set up Bicep
+      uses: azure/setup-bicep@v3
+
+    - name: Install avm-driftcheck
+      shell: bash
+      run: go install github.com/vmsilvamolina/avm-driftcheck/cmd/avm-driftcheck@${{ inputs.version }}
+
+    - name: Run avm-driftcheck
+      id: check
+      shell: bash
+      run: |
+        set +e
+        avm-driftcheck --format sarif "${{ inputs.path }}" > avm-driftcheck.sarif
+        echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+
+    - name: Upload SARIF
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: avm-driftcheck.sarif
+
+    - name: Fail on drift
+      if: steps.check.outputs.exit_code != '0'
+      shell: bash
+      run: |
+        echo "::error::avm-driftcheck found security-default drift in ${{ inputs.path }} - see the Code Scanning alerts for details."
+        exit 1
