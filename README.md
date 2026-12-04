@@ -15,8 +15,12 @@ go install github.com/vmsilvamolina/avm-driftcheck/cmd/avm-driftcheck@latest
 ## Usage
 
 ```sh
-avm-driftcheck path/to/main.bicep
+avm-driftcheck path/to/main.bicep        # one file
+avm-driftcheck infra/                    # every *.bicep under a directory
+avm-driftcheck main.bicep modules/       # any mix of files and directories
 ```
+
+Directories are searched recursively, skipping hidden directories (such as `.git`) and `node_modules`. A file that fails to compile is reported and the remaining files are still checked.
 
 Given a file that overrides `avm/res/storage/storage-account`'s `allowBlobPublicAccess` default:
 
@@ -32,18 +36,18 @@ module sa 'br/public:avm/res/storage/storage-account:0.14.3' = {
 
 ```
 $ avm-driftcheck main.bicep
-[DRIFT] saDeployment (avm/res/storage/storage-account): allowBlobPublicAccess = true, module default is false - allows anonymous public read access to blobs
+[DRIFT] main.bicep:1 saDeployment (avm/res/storage/storage-account): allowBlobPublicAccess = true, module default is false - allows anonymous public read access to blobs
 error: 1 drift finding(s)
 ```
 
-Exit code is non-zero when drift is found, so it can gate CI. Pass `--format sarif` to get a [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) report instead, for PR annotations via GitHub code scanning.
+Exit code is non-zero when drift is found or a file could not be checked, so it can gate CI. Pass `--format sarif` to get a [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) report instead, for PR annotations via GitHub code scanning.
 
 ## GitHub Action
 
 ```yaml
 - uses: vmsilvamolina/avm-driftcheck@v0.2.0
   with:
-    path: infra/main.bicep
+    path: infra   # files or directories, space/newline-separated; defaults to the repo root
 ```
 
 Runs the check, uploads the SARIF output, and fails the job if drift is found — annotations show up directly on the PR diff. See `action.yml`.

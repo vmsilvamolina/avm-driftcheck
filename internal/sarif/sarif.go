@@ -6,6 +6,7 @@ package sarif
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 
 	"github.com/vmsilvamolina/avm-driftcheck/internal/rules"
 )
@@ -78,13 +79,15 @@ func ruleID(f rules.Finding) string {
 	return fmt.Sprintf("avm-drift/%s/%s", f.ModulePath, f.Param)
 }
 
-// Marshal renders findings as an indented SARIF 2.1.0 JSON document.
-// filePath is used as the artifact URI for every result, since findings all
-// come from a single analyzed file.
-func Marshal(findings []rules.Finding, filePath string) ([]byte, error) {
+// Marshal renders findings as an indented SARIF 2.1.0 JSON document. Each
+// result's artifact URI is its finding's File, with forward slashes; pass
+// paths relative to the repository root for code scanning to place them.
+func Marshal(findings []rules.Finding) ([]byte, error) {
 	seen := map[string]bool{}
-	var ruleDefs []rule
-	var results []result
+	// Non-nil so they encode as [] rather than null, which SARIF consumers
+	// such as GitHub code scanning reject.
+	ruleDefs := []rule{}
+	results := []result{}
 
 	for _, f := range findings {
 		id := ruleID(f)
@@ -98,7 +101,7 @@ func Marshal(findings []rules.Finding, filePath string) ([]byte, error) {
 			})
 		}
 
-		loc := physicalLocation{ArtifactLocation: artifactLocation{URI: filePath}}
+		loc := physicalLocation{ArtifactLocation: artifactLocation{URI: filepath.ToSlash(f.File)}}
 		if f.Line > 0 {
 			loc.Region = &region{StartLine: f.Line}
 		}

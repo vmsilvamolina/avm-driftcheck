@@ -1,9 +1,10 @@
 name: 'avm-driftcheck'
-description: 'Detect Azure Verified Module security-default drift in a Bicep file and upload results as SARIF for PR annotations.'
+description: 'Detect Azure Verified Module security-default drift in Bicep files and upload results as SARIF for PR annotations.'
 inputs:
   path:
-    description: 'Path to the .bicep file to check'
-    required: true
+    description: 'One or more .bicep files or directories to check, separated by spaces or newlines. Directories are searched recursively.'
+    required: false
+    default: '.'
   version:
     description: 'avm-driftcheck version to install (a git tag, or "latest")'
     required: false
@@ -21,14 +22,19 @@ runs:
 
     - name: Install avm-driftcheck
       shell: bash
-      run: go install github.com/vmsilvamolina/avm-driftcheck/cmd/avm-driftcheck@${{ inputs.version }}
+      env:
+        VERSION: ${{ inputs.version }}
+      run: go install "github.com/vmsilvamolina/avm-driftcheck/cmd/avm-driftcheck@${VERSION}"
 
     - name: Run avm-driftcheck
       id: check
       shell: bash
+      env:
+        PATHS: ${{ inputs.path }}
       run: |
         set +e
-        avm-driftcheck --format sarif "${{ inputs.path }}" > avm-driftcheck.sarif
+        read -r -d '' -a paths <<< "$PATHS"
+        avm-driftcheck --format sarif "${paths[@]}" > avm-driftcheck.sarif
         echo "exit_code=$?" >> "$GITHUB_OUTPUT"
 
     - name: Upload SARIF
@@ -40,5 +46,5 @@ runs:
       if: steps.check.outputs.exit_code != '0'
       shell: bash
       run: |
-        echo "::error::avm-driftcheck found security-default drift in ${{ inputs.path }} - see the Code Scanning alerts for details."
+        echo "::error::avm-driftcheck found security-default drift or could not check a file - see the step log and the Code Scanning alerts for details."
         exit 1
