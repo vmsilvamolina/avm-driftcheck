@@ -78,10 +78,11 @@ func run(path, format string) error {
 
 // compileBicep shells out to the Bicep compiler to produce ARM JSON,
 // preferring the standalone `bicep` CLI and falling back to the `az bicep`
-// extension.
+// extension. The two take the input file differently: the standalone CLI
+// wants it as a positional argument, `az bicep` wants `--file`.
 func compileBicep(path string) ([]byte, error) {
 	candidates := [][]string{
-		{"bicep", "build", "--file", path, "--stdout"},
+		{"bicep", "build", path, "--stdout"},
 		{"az", "bicep", "build", "--file", path, "--stdout"},
 	}
 
