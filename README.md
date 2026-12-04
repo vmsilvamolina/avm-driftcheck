@@ -45,7 +45,7 @@ Exit code is non-zero when drift is found or a file could not be checked, so it 
 ## GitHub Action
 
 ```yaml
-- uses: vmsilvamolina/avm-driftcheck@v0.2.0
+- uses: vmsilvamolina/avm-driftcheck@v0.3.0
   with:
     path: infra   # files or directories, space/newline-separated; defaults to the repo root
 ```
