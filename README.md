@@ -41,7 +41,7 @@ Exit code is non-zero when drift is found, so it can gate CI. Pass `--format sar
 ## GitHub Action
 
 ```yaml
-- uses: vmsilvamolina/avm-driftcheck@v0.1.0
+- uses: vmsilvamolina/avm-driftcheck@v0.2.0
   with:
     path: infra/main.bicep
 ```
