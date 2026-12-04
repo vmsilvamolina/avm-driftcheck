@@ -14,20 +14,22 @@ type ModuleDeclaration struct {
 	Symbol         string
 	ModulePath     string // e.g. "avm/res/storage/storage-account"
 	Version        string
-	DeploymentName string // literal value of the module's own top-level `name:` property
+	DeploymentName string // literal value of the module's own top-level `name:` property; empty if omitted or not a plain string
+	Loop           bool   // declared with `[for ...]`
 	Line           int    // 1-indexed line of the `module ... = {` header
 }
 
 var (
-	moduleHeaderRe = regexp.MustCompile(`^module\s+(\w+)\s+'([^']+)'\s*=\s*\{\s*$`)
+	// Matches plain, conditional (`= if (cond) {`), and loop
+	// (`= [for x in xs: {`, optionally with a filter) module headers.
+	moduleHeaderRe = regexp.MustCompile(`^module\s+(\w+)\s+'([^']+)'\s*=\s*(\[\s*for\b.*?:\s*)?(?:if\s*\(.*\)\s*)?\{\s*$`)
 	avmRefRe       = regexp.MustCompile(`^br/public:(avm/[^:]+):([^:]+)$`)
 	nameLineRe     = regexp.MustCompile(`^name:\s*'([^']*)'\s*,?\s*$`)
 )
 
 // FindModuleDeclarations scans raw Bicep source for AVM module declarations
 // referenced via the public Bicep registry alias (`br/public:avm/...`).
-// Other registries, non-literal refs, and loop (`for`) module declarations
-// are skipped - not yet supported.
+// Modules from other registries or with non-literal refs are skipped.
 func FindModuleDeclarations(src []byte) ([]ModuleDeclaration, error) {
 	var decls []ModuleDeclaration
 
@@ -39,7 +41,7 @@ func FindModuleDeclarations(src []byte) ([]ModuleDeclaration, error) {
 		if m == nil {
 			continue
 		}
-		symbol, ref := m[1], m[2]
+		symbol, ref, loop := m[1], m[2], m[3] != ""
 		headerLine := scanner.line
 
 		refMatch := avmRefRe.FindStringSubmatch(ref)
@@ -60,6 +62,7 @@ func FindModuleDeclarations(src []byte) ([]ModuleDeclaration, error) {
 			ModulePath:     refMatch[1],
 			Version:        refMatch[2],
 			DeploymentName: deploymentName,
+			Loop:           loop,
 			Line:           headerLine,
 		})
 	}
@@ -99,7 +102,7 @@ func scanModuleBody(scanner *lineScanner) (string, error) {
 		line := strings.TrimSpace(scanner.Text())
 
 		if depth == 1 {
-			if m := nameLineRe.FindStringSubmatch(line); m != nil {
+			if m := nameLineRe.FindStringSubmatch(line); m != nil && !strings.Contains(m[1], "${") {
 				name = m[1]
 			}
 		}

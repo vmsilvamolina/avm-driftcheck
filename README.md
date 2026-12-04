@@ -53,7 +53,7 @@ Runs the check, uploads the SARIF output, and fails the job if drift is found â€
 - Bicep only (Terraform support is a later milestone).
 - Curated list of security-relevant parameters per module type. Currently covered: `avm/res/storage/storage-account`, `avm/res/key-vault/vault`, `avm/res/sql/server`, `avm/res/container-registry/registry`, `avm/res/web/site`, `avm/res/document-db/database-account`. See `internal/rules`.
 - Does not judge whether an AVM module's own default is secure enough â€” only flags when a caller's value is less secure than the module's declared default.
-- Only modules referenced via the public Bicep registry alias (`br/public:avm/...`), declared with a literal `name:` (no loops/dynamic refs yet).
+- Only modules referenced via the public Bicep registry alias (`br/public:avm/...`). Plain, conditional (`if`), and loop (`for`) module declarations are supported, with or without an explicit `name:`. For loops, only parameter values that are literal across all iterations can be checked.
 
 ## How it works
 

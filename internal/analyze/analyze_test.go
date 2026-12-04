@@ -68,6 +68,50 @@ func TestAnalyze_Clean(t *testing.T) {
 	}
 }
 
+// TestAnalyze_DeclarationShapes covers module declarations whose compiled
+// form can't be matched by a literal deployment name: an omitted `name:`
+// (Bicep then emits a languageVersion 2.0 template with resources keyed by
+// symbol), a `for` loop (matched via copy.name), and a conditional module.
+func TestAnalyze_DeclarationShapes(t *testing.T) {
+	cases := []struct {
+		fixture        string
+		wantParam      string
+		wantDeployment string
+		wantLine       int
+	}{
+		{"noname-drift", "allowBlobPublicAccess", "sa", 1},
+		{"loop-drift", "allowBlobPublicAccess", "sa", 6},
+		{"conditional-drift", "anonymousPullEnabled", "acrDeployment", 3},
+	}
+	for _, c := range cases {
+		t.Run(c.fixture, func(t *testing.T) {
+			src := mustRead(t, "testdata/"+c.fixture+".bicep")
+			armJSON := mustRead(t, "testdata/"+c.fixture+".json")
+
+			findings, warnings, err := Analyze(src, armJSON)
+			if err != nil {
+				t.Fatalf("Analyze: %v", err)
+			}
+			if len(warnings) != 0 {
+				t.Fatalf("unexpected warnings: %+v", warnings)
+			}
+			if len(findings) != 1 {
+				t.Fatalf("got %d findings, want 1: %+v", len(findings), findings)
+			}
+			f := findings[0]
+			if f.Param != c.wantParam || f.UserValue != "true" || f.DefaultValue != "false" {
+				t.Errorf("finding = %+v, want %s true/false", f, c.wantParam)
+			}
+			if f.DeploymentName != c.wantDeployment {
+				t.Errorf("deployment name = %q, want %q", f.DeploymentName, c.wantDeployment)
+			}
+			if f.Line != c.wantLine {
+				t.Errorf("line = %d, want %d", f.Line, c.wantLine)
+			}
+		})
+	}
+}
+
 func mustRead(t *testing.T, path string) []byte {
 	t.Helper()
 	b, err := os.ReadFile(path)
