@@ -52,6 +52,53 @@ func TestAnalyze_Drift_ContainerRegistry(t *testing.T) {
 	}
 }
 
+func TestAnalyze_Drift_MultiParam(t *testing.T) {
+	cases := []struct {
+		fixture string
+		want    map[string][2]string // param -> {user value, module default}
+	}{
+		{"aks-drift", map[string][2]string{
+			"enableRBAC":           {"false", "true"},
+			"disableLocalAccounts": {"false", "true"},
+			"publicNetworkAccess":  {`"Enabled"`, `"Disabled"`},
+			"azurePolicyEnabled":   {"false", "true"},
+			"kubeDashboardEnabled": {"true", "false"},
+		}},
+		{"pg-drift", map[string][2]string{
+			"publicNetworkAccess":            {`"Enabled"`, `"Disabled"`},
+			"serverThreatProtection":         {`"Disabled"`, `"Enabled"`},
+			"enableAdvancedThreatProtection": {"false", "true"},
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.fixture, func(t *testing.T) {
+			src := mustRead(t, "testdata/"+c.fixture+".bicep")
+			armJSON := mustRead(t, "testdata/"+c.fixture+".json")
+
+			findings, warnings, err := Analyze(src, armJSON)
+			if err != nil {
+				t.Fatalf("Analyze: %v", err)
+			}
+			if len(warnings) != 0 {
+				t.Fatalf("unexpected warnings: %+v", warnings)
+			}
+			if len(findings) != len(c.want) {
+				t.Fatalf("got %d findings, want %d: %+v", len(findings), len(c.want), findings)
+			}
+			for _, f := range findings {
+				want, ok := c.want[f.Param]
+				if !ok {
+					t.Errorf("unexpected finding for %q", f.Param)
+					continue
+				}
+				if f.UserValue != want[0] || f.DefaultValue != want[1] {
+					t.Errorf("%s: user=%s default=%s, want user=%s default=%s", f.Param, f.UserValue, f.DefaultValue, want[0], want[1])
+				}
+			}
+		})
+	}
+}
+
 func TestAnalyze_Clean(t *testing.T) {
 	src := mustRead(t, "testdata/clean.bicep")
 	armJSON := mustRead(t, "testdata/clean.json")

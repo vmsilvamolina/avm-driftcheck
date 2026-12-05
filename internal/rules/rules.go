@@ -18,8 +18,7 @@ type Rule struct {
 }
 
 // Curated is the current list of known security-relevant parameters.
-// Starting coverage: storage-account, key-vault, sql-server - expand as
-// more modules get reviewed.
+// Expand as more modules get reviewed; README "Scope" lists covered modules.
 var Curated = []Rule{
 	{ModulePath: "avm/res/storage/storage-account", Param: "allowBlobPublicAccess", Insecure: []string{"true"}, Why: "allows anonymous public read access to blobs"},
 	{ModulePath: "avm/res/storage/storage-account", Param: "requireInfrastructureEncryption", Insecure: []string{"false"}, Why: "disables the second layer of platform-managed encryption at rest"},
@@ -32,6 +31,14 @@ var Curated = []Rule{
 	{ModulePath: "avm/res/web/site", Param: "httpsOnly", Insecure: []string{"false"}, Why: "allows unencrypted HTTP traffic to the app"},
 	{ModulePath: "avm/res/document-db/database-account", Param: "disableLocalAuthentication", Insecure: []string{"false"}, Why: "re-enables key-based local authentication instead of requiring Azure AD"},
 	{ModulePath: "avm/res/document-db/database-account", Param: "disableKeyBasedMetadataWriteAccess", Insecure: []string{"false"}, Why: "allows metadata writes via account keys instead of requiring Azure AD"},
+	{ModulePath: "avm/res/container-service/managed-cluster", Param: "enableRBAC", Insecure: []string{"false"}, Why: "disables Kubernetes RBAC on the cluster"},
+	{ModulePath: "avm/res/container-service/managed-cluster", Param: "disableLocalAccounts", Insecure: []string{"false"}, Why: "re-enables static local admin credentials instead of requiring Entra ID"},
+	{ModulePath: "avm/res/container-service/managed-cluster", Param: "publicNetworkAccess", Insecure: []string{`"Enabled"`}, Why: "exposes the cluster API server to the public internet"},
+	{ModulePath: "avm/res/container-service/managed-cluster", Param: "azurePolicyEnabled", Insecure: []string{"false"}, Why: "disables the Azure Policy add-on that enforces in-cluster guardrails"},
+	{ModulePath: "avm/res/container-service/managed-cluster", Param: "kubeDashboardEnabled", Insecure: []string{"true"}, Why: "enables the deprecated Kubernetes dashboard add-on"},
+	{ModulePath: "avm/res/db-for-postgre-sql/flexible-server", Param: "publicNetworkAccess", Insecure: []string{`"Enabled"`}, Why: "opens the PostgreSQL server to the public internet"},
+	{ModulePath: "avm/res/db-for-postgre-sql/flexible-server", Param: "serverThreatProtection", Insecure: []string{`"Disabled"`}, Why: "turns off Defender threat protection for the server"},
+	{ModulePath: "avm/res/db-for-postgre-sql/flexible-server", Param: "enableAdvancedThreatProtection", Insecure: []string{"false"}, Why: "skips deploying advanced threat protection settings for the server"},
 }
 
 // Finding is a detected drift: the caller explicitly set a security-relevant
