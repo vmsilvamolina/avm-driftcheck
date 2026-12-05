@@ -1,6 +1,6 @@
 # avm-driftcheck
 
-Detects when Bicep/Terraform code overrides an [Azure Verified Module (AVM)](https://azure.github.io/Azure-Verified-Modules/)'s security defaults with a less secure value — or when a pinned module version has drifted from current guidance.
+Detects when Bicep code overrides an [Azure Verified Module (AVM)](https://azure.github.io/Azure-Verified-Modules/)'s security defaults with a less secure value.
 
 AVM modules ship with reasonable security defaults (e.g. `minimumTlsVersion = 'TLS1_2'`, `allowBlobPublicAccess = false` on the storage-account module). Nothing today flags it when a caller silently overrides one of those defaults with something less secure. Existing scanners (Checkov, tfsec, PSRule.Rules.Azure) don't do this specific diff — they check the deployed/compiled template against fixed rules, not against the *module's own declared defaults* at the pinned version.
 
@@ -45,7 +45,7 @@ Exit code is non-zero when drift is found or a file could not be checked, so it 
 ## GitHub Action
 
 ```yaml
-- uses: vmsilvamolina/avm-driftcheck@v0.3.0
+- uses: vmsilvamolina/avm-driftcheck@v0
   with:
     path: infra   # files or directories, space/newline-separated; defaults to the repo root
 ```
