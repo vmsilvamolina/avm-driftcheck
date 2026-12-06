@@ -15,6 +15,16 @@ type Rule struct {
 	Param      string
 	Insecure   []string // JSON-encoded values, e.g. "true", `"Enabled"`
 	Why        string
+
+	// Field, if set, checks one property of an object-typed parameter
+	// (e.g. Param "authConfig", Field "passwordAuth") instead of the whole
+	// value.
+	Field string
+	// Omitted is the JSON-encoded value Azure applies when the caller's
+	// object leaves Field out. Object parameters replace the module default
+	// wholesale, so omitting a field can silently fall back to an insecure
+	// service default. Empty means omission is never reported.
+	Omitted string
 }
 
 // Curated is the current list of known security-relevant parameters.
@@ -39,6 +49,7 @@ var Curated = []Rule{
 	{ModulePath: "avm/res/db-for-postgre-sql/flexible-server", Param: "publicNetworkAccess", Insecure: []string{`"Enabled"`}, Why: "opens the PostgreSQL server to the public internet"},
 	{ModulePath: "avm/res/db-for-postgre-sql/flexible-server", Param: "serverThreatProtection", Insecure: []string{`"Disabled"`}, Why: "turns off Defender threat protection for the server"},
 	{ModulePath: "avm/res/db-for-postgre-sql/flexible-server", Param: "enableAdvancedThreatProtection", Insecure: []string{"false"}, Why: "skips deploying advanced threat protection settings for the server"},
+	{ModulePath: "avm/res/db-for-postgre-sql/flexible-server", Param: "authConfig", Field: "passwordAuth", Insecure: []string{`"Enabled"`}, Omitted: `"Enabled"`, Why: "enables password authentication instead of requiring Entra ID"},
 }
 
 // Finding is a detected drift: the caller explicitly set a security-relevant
@@ -68,25 +79,59 @@ func Evaluate(modulePath string, res compiled.DeploymentResource) []Finding {
 		}
 
 		userRaw, set := res.UserParams[rule.Param]
-		if !set || !isInsecure(userRaw, rule.Insecure) {
+		if !set {
 			continue
 		}
-
-		def := res.ModuleParams[rule.Param]
-		if isInsecure(def.DefaultValue, rule.Insecure) {
+		defRaw := res.ModuleParams[rule.Param].DefaultValue
+		param := rule.Param
+		omitted := false
+		if rule.Field != "" {
+			param = rule.Param + "." + rule.Field
+			var ok bool
+			if userRaw, omitted, ok = field(userRaw, rule.Field, rule.Omitted); !ok {
+				continue
+			}
+			defRaw, _, _ = field(defRaw, rule.Field, rule.Omitted)
+		}
+		if !isInsecure(userRaw, rule.Insecure) || isInsecure(defRaw, rule.Insecure) {
 			continue
 		}
 
 		findings = append(findings, Finding{
 			ModulePath:     modulePath,
 			DeploymentName: res.Name,
-			Param:          rule.Param,
-			UserValue:      string(userRaw),
-			DefaultValue:   string(def.DefaultValue),
+			Param:          param,
+			UserValue:      userValue(userRaw, omitted),
+			DefaultValue:   string(defRaw),
 			Why:            rule.Why,
 		})
 	}
 	return findings
+}
+
+// field extracts the named property from a JSON object literal. When the
+// object lacks it, omittedValue (if non-empty) stands in for the value and
+// wasOmitted is true. ok is false when raw is not an object literal (e.g. an
+// ARM expression string), so the value cannot be checked.
+func field(raw json.RawMessage, name, omittedValue string) (v json.RawMessage, wasOmitted, ok bool) {
+	var obj map[string]json.RawMessage
+	if raw == nil || json.Unmarshal(raw, &obj) != nil || obj == nil {
+		return nil, false, false
+	}
+	if v, found := obj[name]; found {
+		return v, false, true
+	}
+	if omittedValue == "" {
+		return nil, false, false
+	}
+	return json.RawMessage(omittedValue), true, true
+}
+
+func userValue(raw json.RawMessage, omitted bool) string {
+	if omitted {
+		return string(raw) + " (omitted, Azure default)"
+	}
+	return string(raw)
 }
 
 func isInsecure(raw json.RawMessage, insecureValues []string) bool {
