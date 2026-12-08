@@ -69,6 +69,22 @@ func TestAnalyze_Drift_MultiParam(t *testing.T) {
 			"serverThreatProtection":         {`"Disabled"`, `"Enabled"`},
 			"enableAdvancedThreatProtection": {"false", "true"},
 		}},
+		{"mysql-drift", map[string][2]string{
+			"publicNetworkAccess":      {`"Enabled"`, `"Disabled"`},
+			"advancedThreatProtection": {`"Disabled"`, `"Enabled"`},
+		}},
+		{"eh-drift", map[string][2]string{
+			"disableLocalAuth":  {"false", "true"},
+			"minimumTlsVersion": {`"1.0"`, `"1.2"`},
+		}},
+		{"sb-drift", map[string][2]string{
+			"disableLocalAuth":                {"false", "true"},
+			"minimumTlsVersion":               {`"1.1"`, `"1.2"`},
+			"requireInfrastructureEncryption": {"false", "true"},
+		}},
+		{"apim-drift", map[string][2]string{
+			"customProperties.Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Ciphers.TripleDes168": {`"True"`, `"False"`},
+		}},
 	}
 	for _, c := range cases {
 		t.Run(c.fixture, func(t *testing.T) {

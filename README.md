@@ -55,7 +55,7 @@ Runs the check, uploads the SARIF output, and fails the job if drift is found â€
 ## Scope (v1)
 
 - Bicep only (Terraform support is a later milestone).
-- Curated list of security-relevant parameters per module type. Currently covered: `avm/res/storage/storage-account`, `avm/res/key-vault/vault`, `avm/res/sql/server`, `avm/res/container-registry/registry`, `avm/res/web/site`, `avm/res/document-db/database-account`, `avm/res/container-service/managed-cluster`, `avm/res/db-for-postgre-sql/flexible-server`. See `internal/rules`.
+- Curated list of security-relevant parameters per module type. Currently covered: `avm/res/storage/storage-account`, `avm/res/key-vault/vault`, `avm/res/sql/server`, `avm/res/container-registry/registry`, `avm/res/web/site`, `avm/res/document-db/database-account`, `avm/res/container-service/managed-cluster`, `avm/res/db-for-postgre-sql/flexible-server`, `avm/res/db-for-my-sql/flexible-server`, `avm/res/event-hub/namespace`, `avm/res/service-bus/namespace`, `avm/res/api-management/service`. See `internal/rules`.
 - Does not judge whether an AVM module's own default is secure enough â€” only flags when a caller's value is less secure than the module's declared default.
 - Object parameters can be checked per field (e.g. `authConfig.passwordAuth` on PostgreSQL). Because a caller's object replaces the module default wholesale, leaving a field out is also flagged when Azure's own default for it is insecure.
 - Only modules referenced via the public Bicep registry alias (`br/public:avm/...`). Plain, conditional (`if`), and loop (`for`) module declarations are supported, with or without an explicit `name:`. For loops, only parameter values that are literal across all iterations can be checked.

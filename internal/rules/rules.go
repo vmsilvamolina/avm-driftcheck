@@ -29,7 +29,7 @@ type Rule struct {
 
 // Curated is the current list of known security-relevant parameters.
 // Expand as more modules get reviewed; README "Scope" lists covered modules.
-var Curated = []Rule{
+var Curated = append([]Rule{
 	{ModulePath: "avm/res/storage/storage-account", Param: "allowBlobPublicAccess", Insecure: []string{"true"}, Why: "allows anonymous public read access to blobs"},
 	{ModulePath: "avm/res/storage/storage-account", Param: "requireInfrastructureEncryption", Insecure: []string{"false"}, Why: "disables the second layer of platform-managed encryption at rest"},
 	{ModulePath: "avm/res/storage/storage-account", Param: "publicNetworkAccess", Insecure: []string{`"Enabled"`}, Why: "opens the storage account to the public internet"},
@@ -50,6 +50,39 @@ var Curated = []Rule{
 	{ModulePath: "avm/res/db-for-postgre-sql/flexible-server", Param: "serverThreatProtection", Insecure: []string{`"Disabled"`}, Why: "turns off Defender threat protection for the server"},
 	{ModulePath: "avm/res/db-for-postgre-sql/flexible-server", Param: "enableAdvancedThreatProtection", Insecure: []string{"false"}, Why: "skips deploying advanced threat protection settings for the server"},
 	{ModulePath: "avm/res/db-for-postgre-sql/flexible-server", Param: "authConfig", Field: "passwordAuth", Insecure: []string{`"Enabled"`}, Omitted: `"Enabled"`, Why: "enables password authentication instead of requiring Entra ID"},
+	{ModulePath: "avm/res/db-for-my-sql/flexible-server", Param: "publicNetworkAccess", Insecure: []string{`"Enabled"`}, Why: "opens the MySQL server to the public internet"},
+	{ModulePath: "avm/res/db-for-my-sql/flexible-server", Param: "advancedThreatProtection", Insecure: []string{`"Disabled"`}, Why: "turns off Defender threat protection for the server"},
+	{ModulePath: "avm/res/event-hub/namespace", Param: "disableLocalAuth", Insecure: []string{"false"}, Why: "re-enables SAS key authentication instead of requiring Entra ID"},
+	{ModulePath: "avm/res/event-hub/namespace", Param: "minimumTlsVersion", Insecure: []string{`"1.0"`, `"1.1"`}, Why: "allows deprecated TLS versions"},
+	{ModulePath: "avm/res/service-bus/namespace", Param: "disableLocalAuth", Insecure: []string{"false"}, Why: "re-enables SAS key authentication instead of requiring Entra ID"},
+	{ModulePath: "avm/res/service-bus/namespace", Param: "minimumTlsVersion", Insecure: []string{`"1.0"`, `"1.1"`}, Why: "allows deprecated TLS versions"},
+	{ModulePath: "avm/res/service-bus/namespace", Param: "requireInfrastructureEncryption", Insecure: []string{"false"}, Why: "disables the second layer of platform-managed encryption at rest"},
+}, apimWeakCipherRules()...)
+
+// apimWeakCipherRules flags re-enabling any of the gateway ciphers the
+// api-management/service module disables by default via customProperties.
+func apimWeakCipherRules() []Rule {
+	ciphers := []string{
+		"TripleDes168",
+		"TLS_RSA_WITH_AES_128_CBC_SHA",
+		"TLS_RSA_WITH_AES_256_CBC_SHA",
+		"TLS_RSA_WITH_AES_128_CBC_SHA256",
+		"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+		"TLS_RSA_WITH_AES_256_CBC_SHA256",
+		"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+		"TLS_RSA_WITH_AES_128_GCM_SHA256",
+	}
+	rules := make([]Rule, 0, len(ciphers))
+	for _, c := range ciphers {
+		rules = append(rules, Rule{
+			ModulePath: "avm/res/api-management/service",
+			Param:      "customProperties",
+			Field:      "Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Ciphers." + c,
+			Insecure:   []string{`"True"`, `"true"`},
+			Why:        "re-enables the weak " + c + " cipher on the API gateway",
+		})
+	}
+	return rules
 }
 
 // Finding is a detected drift: the caller explicitly set a security-relevant
